@@ -27,6 +27,7 @@ import {
   Download,
   Pin,
   CheckCircle2,
+  Save,
 } from 'lucide-react';
 import {
   getAdminDashboard,
@@ -37,6 +38,9 @@ import {
   closeRound,
   pauseRound,
   publishRoundResults,
+  updateAdminRound,
+  createRound,
+  deleteRound,
   getAdminParticipants,
   importParticipantsCSV,
   updateParticipantEligibility,
@@ -138,6 +142,26 @@ export const AdminDashboardPage: React.FC = () => {
 
   // Excel Export State
   const [downloadingExcel, setDownloadingExcel] = useState(false);
+
+  // Round Create/Edit State
+  const [showCreateRound, setShowCreateRound] = useState(false);
+  const [editingRound, setEditingRound] = useState<Round | null>(null);
+  const [roundForm, setRoundForm] = useState({
+    round_number: 1,
+    name: '',
+    description: '',
+    duration_minutes: 20,
+    question_count: 10,
+    points_correct: 4.0,
+    points_incorrect: 0.0,
+    points_unanswered: 0.0,
+    max_score: 100.0,
+    qualification_count: '' as string | number,
+    violation_policy: 'strict' as 'strict' | 'warning' | 'review',
+    fullscreen_required: true,
+    randomize_questions: true,
+    randomize_options: true,
+  });
 
   const checkAuthAndLoad = async () => {
     const token = localStorage.getItem('admin_token');
@@ -567,6 +591,84 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
+  // ── Round Create / Edit / Delete Handlers ──
+
+  const openCreateRoundForm = () => {
+    const nextNum = rounds.length > 0 ? Math.max(...rounds.map(r => r.round_number)) + 1 : 1;
+    setRoundForm({
+      round_number: nextNum,
+      name: `Round ${nextNum}`,
+      description: '',
+      duration_minutes: 20,
+      question_count: 10,
+      points_correct: 4.0,
+      points_incorrect: 0.0,
+      points_unanswered: 0.0,
+      max_score: 100.0,
+      qualification_count: '',
+      violation_policy: 'strict',
+      fullscreen_required: true,
+      randomize_questions: true,
+      randomize_options: true,
+    });
+    setEditingRound(null);
+    setShowCreateRound(true);
+  };
+
+  const openEditRoundForm = (r: Round) => {
+    setRoundForm({
+      round_number: r.round_number,
+      name: r.name,
+      description: r.description || '',
+      duration_minutes: r.duration_minutes,
+      question_count: r.question_count,
+      points_correct: r.points_correct,
+      points_incorrect: r.points_incorrect,
+      points_unanswered: r.points_unanswered,
+      max_score: r.max_score,
+      qualification_count: r.qualification_count ?? '',
+      violation_policy: r.violation_policy,
+      fullscreen_required: r.fullscreen_required,
+      randomize_questions: r.randomize_questions,
+      randomize_options: r.randomize_options,
+    });
+    setEditingRound(r);
+    setShowCreateRound(true);
+  };
+
+  const handleSaveRound = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        ...roundForm,
+        qualification_count: roundForm.qualification_count !== '' ? Number(roundForm.qualification_count) : undefined,
+      };
+      if (editingRound) {
+        await updateAdminRound(editingRound.id, payload);
+        alert('Round updated successfully!');
+      } else {
+        await createRound(payload as any);
+        alert('Round created successfully!');
+      }
+      setShowCreateRound(false);
+      setEditingRound(null);
+      checkAuthAndLoad();
+    } catch (err: any) {
+      alert(err.response?.data?.detail || 'Failed to save round.');
+    }
+  };
+
+  const handleDeleteRound = async (r: Round) => {
+    if (!confirm(`Delete round "${r.name}"? This cannot be undone. The round must have no attempts.`)) return;
+    try {
+      await deleteRound(r.id);
+      alert(`Round "${r.name}" deleted.`);
+      checkAuthAndLoad();
+    } catch (err: any) {
+      alert(err.response?.data?.detail || 'Failed to delete round.');
+    }
+  };
+
   // Respond to Appeal
   const handleRespondAppeal = async (appealId: string, status: 'resolved' | 'rejected') => {
     const responseText = appealReply.response.trim();
@@ -602,9 +704,8 @@ export const AdminDashboardPage: React.FC = () => {
       <aside className="admin-sidebar">
         <div className="admin-sidebar__header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <img src="/logo.png" alt="Logo" style={{ width: '28px', height: '28px' }} />
             <div>
-              <div className="admin-sidebar__title">Hacktober 2026</div>
+              <div className="admin-sidebar__title">CyberQuiz</div>
               <div className="admin-sidebar__subtitle">Control Center</div>
             </div>
           </div>
@@ -841,16 +942,195 @@ export const AdminDashboardPage: React.FC = () => {
         {/* ─── TAB: ROUNDS CONTROL ─── */}
         {activeTab === 'rounds' && (
           <div>
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--navy)', marginBottom: '24px' }}>
-              Round Lifecycle & Controls
-            </h1>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
+              <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--navy)', margin: 0 }}>
+                Round Lifecycle & Controls
+              </h1>
+              <button onClick={openCreateRoundForm} className="btn btn--primary btn--sm">
+                <Plus size={16} />
+                <span>Create New Round</span>
+              </button>
+            </div>
+
+            {showCreateRound && (
+              <div className="card" style={{ padding: '24px', marginBottom: '24px', borderColor: 'var(--electric)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                  <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--navy)', margin: 0 }}>
+                    {editingRound ? `Edit Round ${editingRound.round_number}: ${editingRound.name}` : 'Create New Round'}
+                  </h2>
+                  <button onClick={() => { setShowCreateRound(false); setEditingRound(null); }} className="btn btn--ghost btn--xs">
+                    <X size={18} />
+                  </button>
+                </div>
+
+                <form onSubmit={handleSaveRound} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
+                    {!editingRound && (
+                      <div className="form-group" style={{ marginBottom: 0 }}>
+                        <label className="form-label">Round Number</label>
+                        <input
+                          type="number"
+                          className="form-input"
+                          min={1}
+                          value={roundForm.round_number}
+                          onChange={(e) => setRoundForm({ ...roundForm, round_number: Number(e.target.value) })}
+                          required
+                        />
+                      </div>
+                    )}
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label">Round Name</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="e.g. Round 4 — Cryptography Sprint"
+                        value={roundForm.name}
+                        onChange={(e) => setRoundForm({ ...roundForm, name: e.target.value })}
+                        required
+                      />
+                    </div>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label">Duration (Minutes)</label>
+                      <input
+                        type="number"
+                        className="form-input"
+                        min={1}
+                        value={roundForm.duration_minutes}
+                        onChange={(e) => setRoundForm({ ...roundForm, duration_minutes: Number(e.target.value) })}
+                        required
+                      />
+                    </div>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label">Question Count</label>
+                      <input
+                        type="number"
+                        className="form-input"
+                        min={1}
+                        value={roundForm.question_count}
+                        onChange={(e) => setRoundForm({ ...roundForm, question_count: Number(e.target.value) })}
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">Round Description</label>
+                    <textarea
+                      className="form-input"
+                      rows={3}
+                      placeholder="Describe topics, instructions, or format for this round..."
+                      value={roundForm.description}
+                      onChange={(e) => setRoundForm({ ...roundForm, description: e.target.value })}
+                    />
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '14px' }}>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label">Points (Correct)</label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        className="form-input"
+                        value={roundForm.points_correct}
+                        onChange={(e) => setRoundForm({ ...roundForm, points_correct: Number(e.target.value) })}
+                        required
+                      />
+                    </div>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label">Points (Incorrect)</label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        className="form-input"
+                        value={roundForm.points_incorrect}
+                        onChange={(e) => setRoundForm({ ...roundForm, points_incorrect: Number(e.target.value) })}
+                      />
+                    </div>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label">Points (Unanswered)</label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        className="form-input"
+                        value={roundForm.points_unanswered}
+                        onChange={(e) => setRoundForm({ ...roundForm, points_unanswered: Number(e.target.value) })}
+                      />
+                    </div>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label">Max Score</label>
+                      <input
+                        type="number"
+                        step="1"
+                        className="form-input"
+                        value={roundForm.max_score}
+                        onChange={(e) => setRoundForm({ ...roundForm, max_score: Number(e.target.value) })}
+                        required
+                      />
+                    </div>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label">Violation Policy</label>
+                      <select
+                        className="form-input"
+                        value={roundForm.violation_policy}
+                        onChange={(e) => setRoundForm({ ...roundForm, violation_policy: e.target.value as 'strict' | 'warning' | 'review' })}
+                      >
+                        <option value="strict">Strict (Terminate)</option>
+                        <option value="warning">Warning</option>
+                        <option value="review">Review</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap', paddingTop: '4px' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.88rem', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={roundForm.fullscreen_required}
+                        onChange={(e) => setRoundForm({ ...roundForm, fullscreen_required: e.target.checked })}
+                      />
+                      <span>Require Fullscreen</span>
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.88rem', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={roundForm.randomize_questions}
+                        onChange={(e) => setRoundForm({ ...roundForm, randomize_questions: e.target.checked })}
+                      />
+                      <span>Randomize Questions</span>
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.88rem', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={roundForm.randomize_options}
+                        onChange={(e) => setRoundForm({ ...roundForm, randomize_options: e.target.checked })}
+                      />
+                      <span>Randomize Options</span>
+                    </label>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                    <button
+                      type="button"
+                      onClick={() => { setShowCreateRound(false); setEditingRound(null); }}
+                      className="btn btn--secondary btn--sm"
+                    >
+                      Cancel
+                    </button>
+                    <button type="submit" className="btn btn--primary btn--sm">
+                      <Save size={15} />
+                      <span>{editingRound ? 'Save Round Changes' : 'Create Round'}</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               {rounds.map((r) => (
                 <div key={r.id} className="card" style={{ padding: '24px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
+                    <div style={{ flex: '1 1 320px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                         <span className="badge badge--blue">Round {r.round_number}</span>
                         <h3 style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--navy)', margin: 0 }}>
                           {r.name}
@@ -867,12 +1147,21 @@ export const AdminDashboardPage: React.FC = () => {
                           {r.status.toUpperCase()}
                         </span>
                       </div>
+                      {r.description && (
+                        <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', margin: '8px 0 4px', lineHeight: 1.5 }}>
+                          {r.description}
+                        </p>
+                      )}
                       <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '6px' }}>
-                        Duration: <strong>{r.duration_minutes}m</strong> | Questions: <strong>{r.question_count}</strong> | Correct: <strong>+{r.points_correct}</strong> | Policy: <strong>{r.violation_policy}</strong>
+                        Duration: <strong>{r.duration_minutes}m</strong> | Questions: <strong>{r.question_count}</strong> | Correct: <strong>+{r.points_correct}</strong> | Max Score: <strong>{r.max_score}</strong> | Policy: <strong>{r.violation_policy}</strong>
                       </div>
                     </div>
 
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <button onClick={() => openEditRoundForm(r)} className="btn btn--secondary btn--sm" title="Edit Round Details">
+                        <Edit2 size={14} />
+                        <span>Edit</span>
+                      </button>
                       {(r.status === 'closed' || r.status === 'results_published') && (
                         <>
                           <button onClick={() => handleOpenRound(r.id, true)} className="btn btn--success btn--sm">
@@ -906,6 +1195,9 @@ export const AdminDashboardPage: React.FC = () => {
                       <button onClick={() => handlePublishResults(r.id)} className="btn btn--primary btn--sm">
                         <Award size={15} />
                         <span>Publish Results</span>
+                      </button>
+                      <button onClick={() => handleDeleteRound(r)} className="btn btn--ghost btn--sm" style={{ color: 'var(--crimson)' }} title="Delete Round">
+                        <Trash2 size={15} />
                       </button>
                     </div>
                   </div>
@@ -1045,7 +1337,7 @@ export const AdminDashboardPage: React.FC = () => {
                       <td>
                         <div style={{ fontWeight: 600 }}>{p.department || 'Not specified'}</div>
                         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                          {p.college_name || 'Guru Nanak Dev Engineering College'}
+                          {p.college_name || 'Not specified'}
                         </div>
                       </td>
                       <td>

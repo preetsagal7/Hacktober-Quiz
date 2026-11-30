@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     LOGIN_RATE_LIMIT: str = "5/minute"
 
     # Event
-    EVENT_NAME: str = "Hacktober 2026"
+    EVENT_NAME: str = "CyberQuiz"
     EVENT_TIMEZONE: str = "Asia/Kolkata"
 
     # Certificate

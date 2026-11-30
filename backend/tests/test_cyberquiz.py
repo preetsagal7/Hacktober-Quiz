@@ -38,8 +38,7 @@ async def test_health_and_public_event(client: AsyncClient):
     res = await client.get("/api/v1/public/event")
     assert res.status_code == 200
     data = res.json()
-    assert "Hacktober 2026" in data["name"]
-    assert "Guru Nanak Dev" in data["college_name"]
+    assert "CyberQuiz" in data["name"]
 
 @pytest.mark.anyio
 async def test_admin_bootstrap_login(client: AsyncClient):

@@ -2,7 +2,7 @@
 Participant entry, session management, and consent routes.
 """
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_
@@ -70,8 +70,11 @@ async def participant_entry(
             detail=f"This USN is not eligible to participate. {participant.ineligibility_reason or ''}".strip(),
         )
 
-    # Generate JWT
-    token = create_access_token({"sub": participant.id, "role": "participant", "usn": participant.usn})
+    # Generate JWT valid for 1 day (24 hours) on this device
+    token = create_access_token(
+        {"sub": participant.id, "role": "participant", "usn": participant.usn},
+        expires_delta=timedelta(days=1),
+    )
     participant.last_login_at = datetime.now(timezone.utc)
 
     # Check if current rules need consent

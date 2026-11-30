@@ -1,5 +1,5 @@
 """
-All SQLAlchemy ORM models for Hacktober 2026 CyberQuiz Platform.
+All SQLAlchemy ORM models for CyberQuiz Platform.
 """
 import uuid
 from datetime import datetime, timezone

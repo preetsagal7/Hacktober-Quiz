@@ -61,6 +61,15 @@ api.interceptors.response.use(
         alert('Your admin session has expired. Please log in again.');
         window.location.href = '/';
       }
+    } else if (error.response?.status === 401 && !isAdminRequest) {
+      const wasParticipant = Boolean(localStorage.getItem('participant_token'));
+      if (wasParticipant) {
+        localStorage.removeItem('participant_token');
+        localStorage.removeItem('participant_usn');
+        localStorage.removeItem('participant_name');
+        localStorage.removeItem('participant_expires_at');
+        window.location.href = '/entry';
+      }
     }
     return Promise.reject(error);
   }
@@ -233,6 +242,33 @@ export const updateAdminEvent = async (data: Partial<EventInfo>): Promise<EventI
 
 export const getAdminRounds = async (): Promise<Round[]> => {
   const res = await api.get<Round[]>('/admin/rounds');
+  return res.data;
+};
+
+export interface RoundCreatePayload {
+  round_number: number;
+  name: string;
+  description?: string;
+  duration_minutes?: number;
+  question_count?: number;
+  points_correct?: number;
+  points_incorrect?: number;
+  points_unanswered?: number;
+  max_score?: number;
+  qualification_count?: number;
+  violation_policy?: string;
+  fullscreen_required?: boolean;
+  randomize_questions?: boolean;
+  randomize_options?: boolean;
+}
+
+export const createRound = async (data: RoundCreatePayload): Promise<Round> => {
+  const res = await api.post<Round>('/admin/rounds', data);
+  return res.data;
+};
+
+export const deleteRound = async (id: string): Promise<{ message: string }> => {
+  const res = await api.delete<{ message: string }>(`/admin/rounds/${id}`);
   return res.data;
 };
 

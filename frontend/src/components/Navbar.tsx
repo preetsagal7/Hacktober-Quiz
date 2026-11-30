@@ -48,6 +48,8 @@ export const Navbar: React.FC<NavbarProps> = ({ participantUSN, onLogout }) => {
     } else {
       localStorage.removeItem('participant_token');
       localStorage.removeItem('participant_usn');
+      localStorage.removeItem('participant_name');
+      localStorage.removeItem('participant_expires_at');
       navigate('/');
     }
   };
@@ -59,10 +61,9 @@ export const Navbar: React.FC<NavbarProps> = ({ participantUSN, onLogout }) => {
       <header className="navbar">
         <div className="navbar__inner">
           <Link to="/" className="navbar__brand" onClick={() => setMobileMenuOpen(false)}>
-            <img src="/logo.png" alt="GNDEC Bidar Logo" className="navbar__logo" />
             <div className="navbar__brand-text">
-              <span className="navbar__title">HACKTOBER 2026</span>
-              <span className="navbar__subtitle">Cybersecurity Quiz Challenge • GNDEC Bidar</span>
+              <span className="navbar__title">CYBERQUIZ</span>
+              <span className="navbar__subtitle">Cybersecurity Quiz Challenge</span>
             </div>
           </Link>
 
@@ -134,10 +135,9 @@ export const Navbar: React.FC<NavbarProps> = ({ participantUSN, onLogout }) => {
       >
         <div className="mobile-nav-drawer__header">
           <div className="mobile-nav-drawer__brand">
-            <img src="/logo.png" alt="GNDEC Logo" className="mobile-nav-drawer__logo" />
             <div>
-              <div className="mobile-nav-drawer__title">HACKTOBER 2026</div>
-              <div className="mobile-nav-drawer__subtitle">GNDEC Bidar • Cyber Challenge</div>
+              <div className="mobile-nav-drawer__title">CYBERQUIZ</div>
+              <div className="mobile-nav-drawer__subtitle">Cybersecurity Quiz Challenge</div>
             </div>
           </div>
           <button

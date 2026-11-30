@@ -64,11 +64,11 @@ export const LandingPage: React.FC = () => {
           <div className="hero__text hero-text--animate">
             <div className="hero__badge hero-badge--animate">
               <span className="hero__badge-dot"></span>
-              <span>Annual College Cybersecurity Challenge</span>
+              <span>Cybersecurity Quiz Challenge</span>
             </div>
 
             <h1 className="hero__title hero-title--animate">
-              HACKTOBER <span className="hero__title-gradient">2026</span>
+              CYBER<span className="hero__title-gradient">QUIZ</span>
             </h1>
 
             <p className="hero__subtitle hero-subtitle--animate">
@@ -76,9 +76,7 @@ export const LandingPage: React.FC = () => {
             </p>
 
             <p className="hero__description hero-desc--animate">
-              Organized by the <strong>Cyber Samurai Association</strong> of the{' '}
-              <strong>Department of CSE – IoT and Cybersecurity including Blockchain Technology</strong> at{' '}
-              <strong>Guru Nanak Dev Engineering College, Bidar, Karnataka</strong>.
+              Test your cybersecurity knowledge across multiple competitive rounds. Open to all eligible participants.
             </p>
 
             <div className="hero__actions hero-actions--animate">
@@ -94,20 +92,27 @@ export const LandingPage: React.FC = () => {
 
           <div className="hero__visual">
             <div className="hero__logo-container">
-              {/* Holographic aura ring behind the logo */}
+              {/* Holographic aura ring */}
               <div className="hero__holo-aura"></div>
               <div className="hero__holo-scan"></div>
               <div className="hero__logo-ring hero__logo-ring--1">
                 <div className="hero__logo-ring-dot"></div>
               </div>
               <div className="hero__logo-ring hero__logo-ring--2"></div>
-              {/* Extra orbit ring */}
               <div className="hero__logo-ring hero__logo-ring--3"></div>
-              <img
-                src="/logo.png"
-                alt="Hacktober 2026 Logo"
-                className="hero__logo-img"
-              />
+              {/* Shield icon instead of association logo */}
+              <div style={{
+                width: '160px',
+                height: '160px',
+                borderRadius: '50%',
+                background: 'linear-gradient(135deg, rgba(59,130,246,0.15), rgba(99,102,241,0.15))',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                border: '2px solid rgba(59,130,246,0.3)',
+              }}>
+                <Shield size={80} color="var(--blue)" strokeWidth={1.5} style={{ opacity: 0.8 }} />
+              </div>
             </div>
           </div>
         </div>
@@ -161,7 +166,7 @@ export const LandingPage: React.FC = () => {
           </section>
         )}
 
-        {/* ─── Three Competition Rounds ─── */}
+        {/* ─── Competition Rounds (Dynamic from API) ─── */}
         <section style={{ margin: '60px 0' }}>
           <div
             ref={sectionTitleRef as React.RefObject<HTMLDivElement>}
@@ -172,7 +177,7 @@ export const LandingPage: React.FC = () => {
               Structured Tournament Format
             </div>
             <h2 className="section-heading-glow" style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--navy)', marginTop: '4px' }}>
-              Three Competitive Rounds
+              Competition Rounds
             </h2>
           </div>
 
@@ -181,78 +186,47 @@ export const LandingPage: React.FC = () => {
             className="competition-rounds-grid"
             style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px' }}
           >
-            {/* Round 1 */}
-            <div className="card round-card--interactive cyber-card" style={{ display: 'flex', flexDirection: 'column' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
-                <span className="badge badge--blue">Round 1</span>
-                <span className="badge badge--emerald">All Participants</span>
+            {rounds.length > 0 ? rounds.map((round, i) => {
+              const badgeColors = ['badge--blue', 'badge--violet', 'badge--cyan', 'badge--emerald', 'badge--amber'];
+              const badgeColor = badgeColors[i % badgeColors.length];
+              return (
+                <div key={round.id} className="card round-card--interactive cyber-card" style={{ display: 'flex', flexDirection: 'column' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
+                    <span className={`badge ${badgeColor}`}>Round {round.round_number}</span>
+                    <span className={`badge ${round.status === 'open' ? 'badge--emerald' : round.status === 'paused' ? 'badge--amber' : 'badge--default'}`}>
+                      {round.status === 'open' ? 'Open' : round.status === 'paused' ? 'Paused' : round.status === 'results_published' ? 'Results Published' : 'Upcoming'}
+                    </span>
+                  </div>
+                  <h3 style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--navy)', marginBottom: '8px' }}>
+                    {round.name}
+                  </h3>
+                  {round.description && (
+                    <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: '1.6', flex: 1 }}>
+                      {round.description}
+                    </p>
+                  )}
+                  <div className="round-stats-grid" style={{ margin: '16px 0', borderTop: '1px solid var(--border-light)', paddingTop: '16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '0.85rem' }}>
+                    <div><strong>Time:</strong> {round.duration_minutes} Mins</div>
+                    <div><strong>Questions:</strong> {round.question_count} MCQs</div>
+                    <div><strong>Max Score:</strong> {round.max_score} Pts</div>
+                    <div><strong>Access:</strong> Open to All</div>
+                  </div>
+                  <Link to="/entry" className={`btn ${round.status === 'open' ? 'btn--primary' : 'btn--secondary'} btn--sm btn--full btn-cyber`}>
+                    {round.status === 'open' ? `Join Round ${round.round_number}` : 'Enter Portal'}
+                  </Link>
+                </div>
+              );
+            }) : (
+              // Fallback if rounds not yet loaded
+              <div className="card" style={{ padding: '32px', textAlign: 'center', gridColumn: '1 / -1' }}>
+                <p style={{ color: 'var(--text-muted)' }}>Rounds will be announced soon. Stay tuned!</p>
               </div>
-              <h3 style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--navy)', marginBottom: '8px' }}>
-                Cyber Awareness
-              </h3>
-              <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: '1.6', flex: 1 }}>
-                25 Multiple Choice Questions testing cybersecurity fundamentals, phishing prevention, authentication, password safety, and network basics.
-              </p>
-              <div className="round-stats-grid" style={{ margin: '16px 0', borderTop: '1px solid var(--border-light)', paddingTop: '16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '0.85rem' }}>
-                <div><strong>Time:</strong> 20 Mins</div>
-                <div><strong>Questions:</strong> 25 MCQs</div>
-                <div><strong>Max Score:</strong> 100 Pts</div>
-                <div><strong>Qualify:</strong> Top 20</div>
-              </div>
-              <Link to="/entry" className="btn btn--primary btn--sm btn--full btn-cyber">
-                Join Round 1
-              </Link>
-            </div>
-
-            {/* Round 2 */}
-            <div className="card round-card--interactive cyber-card" style={{ display: 'flex', flexDirection: 'column' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
-                <span className="badge badge--violet">Round 2</span>
-                <span className="badge badge--amber">Top 20 Qualifiers</span>
-              </div>
-              <h3 style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--navy)', marginBottom: '8px' }}>
-                Cyber Tech Challenge
-              </h3>
-              <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: '1.6', flex: 1 }}>
-                15 In-depth Technical Questions on OWASP Top 10 vulnerabilities, cryptography, Linux command-line security, CVEs, and ethical hacking.
-              </p>
-              <div className="round-stats-grid" style={{ margin: '16px 0', borderTop: '1px solid var(--border-light)', paddingTop: '16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '0.85rem' }}>
-                <div><strong>Time:</strong> 20 Mins</div>
-                <div><strong>Questions:</strong> 15 MCQs</div>
-                <div><strong>Max Score:</strong> 150 Pts</div>
-                <div><strong>Qualify:</strong> Top 8 Finalists</div>
-              </div>
-              <Link to="/entry" className="btn btn--secondary btn--sm btn--full btn-cyber">
-                Enter Portal
-              </Link>
-            </div>
-
-            {/* Round 3 */}
-            <div className="card round-card--interactive cyber-card" style={{ display: 'flex', flexDirection: 'column' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
-                <span className="badge badge--cyan">Round 3</span>
-                <span className="badge badge--crimson">Grand Finale</span>
-              </div>
-              <h3 style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--navy)', marginBottom: '8px' }}>
-                Cyber Masters Finale
-              </h3>
-              <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: '1.6', flex: 1 }}>
-                10 Advanced Scenario &amp; Incident Response questions evaluating blockchain security, smart contract vulnerabilities, and forensic analysis.
-              </p>
-              <div className="round-stats-grid" style={{ margin: '16px 0', borderTop: '1px solid var(--border-light)', paddingTop: '16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '0.85rem' }}>
-                <div><strong>Time:</strong> 30 Mins</div>
-                <div><strong>Questions:</strong> 10 Scenarios</div>
-                <div><strong>Max Score:</strong> 200 Pts</div>
-                <div><strong>Winner:</strong> 1st, 2nd, 3rd Rank</div>
-              </div>
-              <Link to="/entry" className="btn btn--secondary btn--sm btn--full btn-cyber">
-                Enter Portal
-              </Link>
-            </div>
+            )}
           </div>
         </section>
 
-        {/* ─── Schedule ─── */}
+        {/* ─── Schedule (Dynamic from rounds) ─── */}
+        {rounds.length > 0 && (
         <section style={{ margin: '60px 0' }} className="schedule-section">
           <div
             ref={scheduleTitleRef as React.RefObject<HTMLDivElement>}
@@ -274,9 +248,12 @@ export const LandingPage: React.FC = () => {
                 {[
                   { time: '10 Mins', label: 'Check-in & Verification', sub: 'USN verification and login', color: 'var(--electric)' },
                   { time: '10 Mins', label: 'Welcome & Briefing', sub: 'Official rules review', color: 'var(--electric)' },
-                  { time: '20 Mins', label: 'Round 1: Awareness', sub: '25 Questions • All participants', color: 'var(--emerald)' },
-                  { time: '20 Mins', label: 'Round 2: Tech Challenge', sub: '15 Technical MCQs • Top 20', color: 'var(--amber)' },
-                  { time: '30 Mins', label: 'Round 3: Grand Finale', sub: '10 Advanced Scenarios • Top 8', color: 'var(--violet)' },
+                  ...rounds.map((r) => ({
+                    time: `${r.duration_minutes} Mins`,
+                    label: r.name,
+                    sub: `${r.question_count} Questions`,
+                    color: r.status === 'open' ? 'var(--emerald)' : 'var(--violet)',
+                  })),
                 ].map((item, i) => (
                   <div
                     key={i}
@@ -292,6 +269,7 @@ export const LandingPage: React.FC = () => {
             </div>
           </div>
         </section>
+        )}
       </div>
     </>
   );

@@ -52,7 +52,7 @@ export const RulesPage: React.FC = () => {
           Official Competition Rules &amp; Policy
         </h1>
         <p style={{ fontSize: '0.95rem', color: 'var(--text-secondary)' }}>
-          Hacktober 2026 • Guru Nanak Dev Engineering College, Bidar
+          CyberQuiz — Official Competition Rules
         </p>
       </div>
 

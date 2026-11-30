@@ -16,18 +16,17 @@ from app.models import AdminUser, Event, Round, RulesVersion, RoundStatus
 logger = logging.getLogger(__name__)
 
 DEFAULT_RULES_HTML = """
-<h2>Hacktober 2026 — Official Rules</h2>
+<h2>CyberQuiz — Official Rules</h2>
 <h3>Eligibility</h3>
 <ul>
   <li>Participation is individual unless team mode is explicitly enabled.</li>
   <li>Impersonation of another student is strictly prohibited and will result in permanent disqualification.</li>
 </ul>
-<h3>Scoring & Qualification</h3>
+<h3>Scoring &amp; Round Access</h3>
 <ul>
-  <li><strong>Round 1 (Cyber Awareness):</strong> 25 questions × 4 pts = 100 pts max. Top 20 qualify.</li>
-  <li><strong>Round 2 (Cyber Tech Challenge):</strong> 15 questions × 10 pts = 150 pts max. Top 5–8 qualify.</li>
-  <li><strong>Round 3 (Cyber Masters Finale):</strong> 10 questions × 20 pts = 200 pts max. Finalist with highest score wins.</li>
-  <li>Incorrect and unanswered answers score 0 (no negative marking).</li>
+  <li>Each round is scored based on correct answers. Points per question and timing are configured by the administrator.</li>
+  <li>Any eligible participant can access any round that is currently open, until closed or stopped by the administrator.</li>
+  <li>Incorrect and unanswered answers score 0 (no negative marking unless configured).</li>
   <li>In case of a tie, submission time breaks the tie; if still tied, a tie-break question may be used at organizer discretion.</li>
 </ul>
 <h3>Timer Policy</h3>
@@ -126,15 +125,14 @@ async def seed_database(db: AsyncSession):
 
     if not event:
         event = Event(
-            name="Hacktober 2026",
+            name="CyberQuiz",
             tagline="Cybersecurity Quiz Challenge",
             description=(
-                "Hacktober 2026 is the annual cybersecurity quiz competition organized by the "
-                "Cyber Samurai Association of the Department of CSE – IoT and Cybersecurity "
-                "including Blockchain Technology at Guru Nanak Dev Engineering College, Bidar."
+                "CyberQuiz is a competitive cybersecurity quiz challenge platform "
+                "testing knowledge across multiple rounds."
             ),
-            college_name="Guru Nanak Dev Engineering College, Bidar, Karnataka, India",
-            department_name="Department of CSE – IoT and Cybersecurity including Blockchain Technology",
+            college_name="",
+            department_name="",
             timezone="Asia/Kolkata",
             competition_mode="individual",
             registration_open=True,
@@ -142,11 +140,24 @@ async def seed_database(db: AsyncSession):
         )
         db.add(event)
         await db.flush()
-        logger.info("Default event created: Hacktober 2026")
+        logger.info("Default event created: CyberQuiz")
+    else:
+        if "Hacktober" in (event.name or "") or "Cyber Samurai" in (event.description or ""):
+            event.name = "CyberQuiz"
+            event.tagline = "Cybersecurity Quiz Challenge"
+            event.description = (
+                "CyberQuiz is a competitive cybersecurity quiz challenge platform "
+                "testing knowledge across multiple rounds."
+            )
+            event.college_name = ""
+            event.department_name = ""
+            await db.flush()
+            logger.info("Migrated existing event branding to CyberQuiz")
 
     # ─── Rounds ───
     existing_rounds = await db.execute(select(Round).where(Round.event_id == event.id))
-    if not existing_rounds.scalars().all():
+    existing_rounds_list = existing_rounds.scalars().all()
+    if not existing_rounds_list:
         rounds_data = [
             {
                 "round_number": 1,
@@ -158,7 +169,7 @@ async def seed_database(db: AsyncSession):
                 "points_incorrect": 0.0,
                 "points_unanswered": 0.0,
                 "max_score": 100.0,
-                "qualification_count": 20,
+                "qualification_count": None,
                 "violation_policy": "strict",
                 "fullscreen_required": True,
                 "randomize_questions": True,
@@ -174,7 +185,7 @@ async def seed_database(db: AsyncSession):
                 "points_incorrect": 0.0,
                 "points_unanswered": 0.0,
                 "max_score": 150.0,
-                "qualification_count": 8,
+                "qualification_count": None,
                 "violation_policy": "strict",
                 "fullscreen_required": True,
                 "randomize_questions": True,
@@ -202,13 +213,19 @@ async def seed_database(db: AsyncSession):
             db.add(r)
         logger.info("Default rounds created (R1, R2, R3).")
 
+    else:
+        for existing_round in existing_rounds_list:
+            if existing_round.qualification_count is not None:
+                existing_round.qualification_count = None
+
     # ─── Default Rules ───
-    existing_rv = await db.execute(
+    existing_rv_res = await db.execute(
         select(RulesVersion).where(
             and_(RulesVersion.event_id == event.id, RulesVersion.is_current == True)
         )
     )
-    if not existing_rv.scalar_one_or_none():
+    existing_rv = existing_rv_res.scalar_one_or_none()
+    if not existing_rv:
         rv = RulesVersion(
             event_id=event.id,
             version="1.0",
@@ -217,6 +234,9 @@ async def seed_database(db: AsyncSession):
         )
         db.add(rv)
         logger.info("Default rules v1.0 created.")
+    elif "Hacktober" in (existing_rv.rules_html or "") or "Top 20 qualify" in (existing_rv.rules_html or ""):
+        existing_rv.rules_html = DEFAULT_RULES_HTML
+        logger.info("Updated existing rules to remove qualification caps and Hacktober branding.")
 
     await db.commit()
     logger.info("Database seeding complete.")

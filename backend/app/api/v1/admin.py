@@ -22,7 +22,7 @@ from app.models import (
     RoundStatus, AttemptStatus, AppealStatus, CertificateCategory
 )
 from app.schemas.schemas import (
-    DashboardStats, EventOut, EventUpdate, RoundOut, RoundUpdate,
+    DashboardStats, EventOut, EventUpdate, RoundOut, RoundUpdate, RoundCreate,
     QuestionCreate, QuestionUpdate, QuestionAdminOut, AnswerOptionAdminOut,
     ParticipantOut, ParticipantListResponse, ParticipantImportResult,
     RulesVersionOut, RulesVersionCreate, AnnouncementOut, AnnouncementCreate, AnnouncementUpdate,
@@ -489,6 +489,55 @@ async def admin_list_rounds(
     return [RoundOut.model_validate(r) for r in result.scalars().all()]
 
 
+@router.post("/rounds", response_model=RoundOut)
+async def create_round(
+    body: RoundCreate,
+    admin: AdminUser = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Create a new round. Admin can create any number of rounds."""
+    # Get active event
+    event_result = await db.execute(select(Event).where(Event.is_active == True))
+    event = event_result.scalar_one_or_none()
+    if not event:
+        raise HTTPException(status_code=404, detail="No active event configured.")
+
+    # Check round_number uniqueness
+    existing = await db.scalar(
+        select(func.count(Round.id)).where(
+            and_(Round.event_id == event.id, Round.round_number == body.round_number)
+        )
+    )
+    if existing:
+        raise HTTPException(status_code=400, detail=f"Round {body.round_number} already exists.")
+
+    new_round = Round(
+        event_id=event.id,
+        round_number=body.round_number,
+        name=body.name,
+        description=body.description,
+        duration_minutes=body.duration_minutes,
+        question_count=body.question_count,
+        points_correct=body.points_correct,
+        points_incorrect=body.points_incorrect,
+        points_unanswered=body.points_unanswered,
+        max_score=body.max_score,
+        qualification_count=body.qualification_count,
+        qualification_percentage=body.qualification_percentage,
+        violation_policy=body.violation_policy,
+        fullscreen_required=body.fullscreen_required,
+        randomize_questions=body.randomize_questions,
+        randomize_options=body.randomize_options,
+        status=RoundStatus.PENDING,
+    )
+    db.add(new_round)
+    await _audit(admin.id, "round_created", "round", None, db,
+                 details=json.dumps({"round_number": body.round_number, "name": body.name}))
+    await db.commit()
+    await db.refresh(new_round)
+    return RoundOut.model_validate(new_round)
+
+
 @router.put("/rounds/{round_id}", response_model=RoundOut)
 async def update_round(
     round_id: str,
@@ -496,18 +545,47 @@ async def update_round(
     admin: AdminUser = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
 ):
+    """Update round details. Admin can edit any round at any time."""
     result = await db.execute(select(Round).where(Round.id == round_id))
     round_ = result.scalar_one_or_none()
     if not round_:
         raise HTTPException(status_code=404, detail="Round not found.")
-    if round_.status not in (RoundStatus.PENDING, RoundStatus.PAUSED):
-        raise HTTPException(status_code=400, detail="Can only update rounds in PENDING or PAUSED state.")
     for field, value in body.model_dump(exclude_none=True).items():
         setattr(round_, field, value)
     await _audit(admin.id, "round_updated", "round", round_id, db)
     await db.commit()
     await db.refresh(round_)
     return RoundOut.model_validate(round_)
+
+
+@router.delete("/rounds/{round_id}", response_model=MessageResponse)
+async def delete_round(
+    round_id: str,
+    admin: AdminUser = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete a round. Only allowed if round has no attempts or is pending."""
+    result = await db.execute(select(Round).where(Round.id == round_id))
+    round_ = result.scalar_one_or_none()
+    if not round_:
+        raise HTTPException(status_code=404, detail="Round not found.")
+
+    attempt_count = await db.scalar(
+        select(func.count(Attempt.id)).where(Attempt.round_id == round_id)
+    )
+    if attempt_count and attempt_count > 0:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot delete round with {attempt_count} existing attempts. Reset attempts first."
+        )
+
+    round_name = round_.name
+    await db.execute(delete(Question).where(Question.round_id == round_id))
+    await db.delete(round_)
+    await _audit(admin.id, "round_deleted", "round", round_id, db,
+                 details=json.dumps({"name": round_name}))
+    await db.commit()
+    return MessageResponse(message=f"Round '{round_name}' deleted successfully.")
 
 
 @router.post("/rounds/{round_id}/open", response_model=RoundOut)

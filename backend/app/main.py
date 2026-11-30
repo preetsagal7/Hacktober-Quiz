@@ -1,5 +1,5 @@
 """
-Hacktober 2026 — CyberQuiz FastAPI Application Entry Point
+CyberQuiz FastAPI Application Entry Point
 """
 import logging
 from contextlib import asynccontextmanager
@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application startup and shutdown events."""
-    logger.info("Starting Hacktober 2026 CyberQuiz backend...")
+    logger.info("Starting CyberQuiz backend...")
 
     # Initialize database tables
     await init_db()
@@ -43,8 +43,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Hacktober 2026 — CyberQuiz API",
-    description="Backend API for the Hacktober 2026 Cybersecurity Quiz Challenge",
+    title="CyberQuiz API",
+    description="Backend API for the CyberQuiz Cybersecurity Quiz Challenge",
     version="1.0.0",
     lifespan=lifespan,
     # Disable docs in production for security

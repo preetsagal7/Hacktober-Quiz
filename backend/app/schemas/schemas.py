@@ -211,6 +211,24 @@ class RoundOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class RoundCreate(BaseModel):
+    round_number: int
+    name: str
+    description: Optional[str] = None
+    duration_minutes: int = 20
+    question_count: int = 10
+    points_correct: float = 4.0
+    points_incorrect: float = 0.0
+    points_unanswered: float = 0.0
+    max_score: float = 100.0
+    qualification_count: Optional[int] = None
+    qualification_percentage: Optional[float] = None
+    violation_policy: str = "strict"
+    fullscreen_required: bool = True
+    randomize_questions: bool = True
+    randomize_options: bool = True
+
+
 class RoundUpdate(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None

@@ -153,7 +153,7 @@ export const ParticipantDashboardPage: React.FC = () => {
               {participant?.name && <span><strong>USN:</strong> {participant.usn} • </span>}
               {participant?.email && <span>{participant.email} • </span>}
               {participant?.department && <span>{participant.department} • </span>}
-              <span>{participant?.college_name || 'Guru Nanak Dev Engineering College, Bidar'}</span>
+              <span>{participant?.college_name || 'CyberQuiz Participant'}</span>
             </div>
           </div>
         </div>

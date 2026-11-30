@@ -23,8 +23,17 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const savedUsn = localStorage.getItem('participant_usn');
-    if (savedUsn) {
+    const savedToken = localStorage.getItem('participant_token');
+    const expiresAt = Number(localStorage.getItem('participant_expires_at') || '0');
+
+    if (savedUsn && savedToken && expiresAt > Date.now()) {
       setParticipantUSN(savedUsn);
+    } else if (savedUsn || savedToken) {
+      // Session expired (older than 1 day) — require login again
+      localStorage.removeItem('participant_token');
+      localStorage.removeItem('participant_usn');
+      localStorage.removeItem('participant_name');
+      localStorage.removeItem('participant_expires_at');
     }
 
     // Handle magic link redirect if user arrived from email with #access_token=...
@@ -77,6 +86,8 @@ export const App: React.FC = () => {
   const handleLogout = () => {
     localStorage.removeItem('participant_token');
     localStorage.removeItem('participant_usn');
+    localStorage.removeItem('participant_name');
+    localStorage.removeItem('participant_expires_at');
     setParticipantUSN(null);
   };
 

@@ -73,7 +73,7 @@ export const LeaderboardPage: React.FC = () => {
           Competition Leaderboard &amp; Results
         </h1>
         <p style={{ fontSize: '0.95rem', color: 'var(--text-secondary)' }}>
-          Hacktober 2026 • Official Standing • Guru Nanak Dev Engineering College, Bidar
+          CyberQuiz • Official Competition Standings
         </p>
       </div>
 

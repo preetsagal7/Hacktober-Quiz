@@ -121,7 +121,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ isOpen, rules, onConsent
             </div>
             {/* Phase 6 exact text requirement */}
             <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-              I have read, understood, and agree to follow the official Hacktober 2026 Cybersecurity Quiz Challenge rules.
+              I have read, understood, and agree to follow the official CyberQuiz Cybersecurity Quiz Challenge rules.
             </span>
           </label>
 

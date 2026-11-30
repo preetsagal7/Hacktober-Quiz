@@ -290,18 +290,6 @@ export const QuizArenaPage: React.FC = () => {
                 </div>
               </div>
             </div>
-            <img
-              src="/logo.png"
-              alt="Hacktober 2026 Logo"
-              style={{
-                width: '48px',
-                height: '48px',
-                objectFit: 'contain',
-                borderRadius: '50%',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-                flexShrink: 0,
-              }}
-            />
           </div>
 
           <div className="modal__body">
@@ -362,20 +350,6 @@ export const QuizArenaPage: React.FC = () => {
     return (
       <div className="violation-modal">
         <div className="violation-modal__card" style={{ position: 'relative' }}>
-          <div style={{ position: 'absolute', top: '20px', right: '20px' }}>
-            <img
-              src="/logo.png"
-              alt="Hacktober 2026 Logo"
-              style={{
-                width: '46px',
-                height: '46px',
-                objectFit: 'contain',
-                borderRadius: '50%',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-              }}
-            />
-          </div>
-
           <div
             style={{
               width: '64px',
@@ -428,20 +402,6 @@ export const QuizArenaPage: React.FC = () => {
     return (
       <div className="page-wrapper page-wrapper--narrow">
         <div className="card" style={{ padding: '40px', marginTop: '40px', textAlign: 'center', position: 'relative' }}>
-          <div style={{ position: 'absolute', top: '24px', right: '24px' }}>
-            <img
-              src="/logo.png"
-              alt="Hacktober 2026 Logo"
-              style={{
-                width: '52px',
-                height: '52px',
-                objectFit: 'contain',
-                borderRadius: '50%',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-              }}
-            />
-          </div>
-
           <div
             style={{
               width: '72px',
@@ -503,13 +463,12 @@ export const QuizArenaPage: React.FC = () => {
       <header className="exam-header">
         <div className="exam-header__top-row">
           <div className="exam-header__brand">
-            <img src="/logo.png" alt="Logo" className="exam-header__logo" />
             <div className="exam-header__info">
               <div className="exam-header__title">
                 {round?.name}
               </div>
               <div className="exam-header__college">
-                Hacktober 2026 • GNDEC Bidar
+                CyberQuiz • Cybersecurity Quiz Challenge
               </div>
             </div>
           </div>

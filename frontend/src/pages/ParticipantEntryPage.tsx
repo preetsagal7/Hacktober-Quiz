@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Shield, ArrowRight, AlertCircle, User, Mail, GraduationCap, Building } from 'lucide-react';
 import { participantEntry } from '../services/api';
@@ -20,6 +20,42 @@ export const ParticipantEntryPage: React.FC<ParticipantEntryPageProps> = ({ onLo
   const [error, setError] = useState<string | null>(null);
 
   const cardRef = useScrollReveal({ threshold: 0.05 });
+
+  useEffect(() => {
+    // Auto-login if valid 1-day session exists on this device
+    const token = localStorage.getItem('participant_token');
+    const savedUsn = localStorage.getItem('participant_usn');
+    const expiresAt = Number(localStorage.getItem('participant_expires_at') || '0');
+
+    if (token && savedUsn && expiresAt > Date.now()) {
+      onLoginSuccess(savedUsn);
+      navigate('/dashboard');
+      return;
+    }
+
+    // Clear expired session tokens
+    if (token || savedUsn) {
+      localStorage.removeItem('participant_token');
+      localStorage.removeItem('participant_usn');
+      localStorage.removeItem('participant_name');
+      localStorage.removeItem('participant_expires_at');
+    }
+
+    // Pre-fill saved credentials from this device if previously logged in
+    try {
+      const savedCredsRaw = localStorage.getItem('participant_saved_credentials');
+      if (savedCredsRaw) {
+        const creds = JSON.parse(savedCredsRaw);
+        if (creds.name) setName(creds.name);
+        if (creds.email) setEmail(creds.email);
+        if (creds.usn) setUsn(creds.usn);
+        if (creds.department) setDepartment(creds.department);
+        if (creds.collegeName) setCollegeName(creds.collegeName);
+      }
+    } catch {
+      // Ignore malformed storage
+    }
+  }, [navigate, onLoginSuccess]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,11 +97,23 @@ export const ParticipantEntryPage: React.FC<ParticipantEntryPageProps> = ({ onLo
         department: cleanDept,
         college_name: cleanCollege,
       });
+      const oneDayMs = 24 * 60 * 60 * 1000;
       localStorage.setItem('participant_token', res.session_token);
       localStorage.setItem('participant_usn', res.participant.usn);
+      localStorage.setItem('participant_expires_at', String(Date.now() + oneDayMs));
       if (res.participant.name) {
         localStorage.setItem('participant_name', res.participant.name);
       }
+      localStorage.setItem(
+        'participant_saved_credentials',
+        JSON.stringify({
+          name: cleanName,
+          email: cleanEmail,
+          usn: cleanUsn,
+          department: cleanDept,
+          collegeName: cleanCollege,
+        })
+      );
       onLoginSuccess(res.participant.usn);
       navigate('/dashboard');
     } catch (err: any) {
@@ -238,7 +286,7 @@ export const ParticipantEntryPage: React.FC<ParticipantEntryPageProps> = ({ onLo
         </form>
 
         <div style={{ marginTop: '32px', paddingTop: '24px', borderTop: '1px solid var(--border-light)', fontSize: '0.8rem', color: 'var(--text-muted)', textAlign: 'center' }}>
-          Organized by Department of CSE – IoT &amp; Cybersecurity, GNDEC Bidar
+          CyberQuiz — Cybersecurity Quiz Challenge Platform
         </div>
       </div>
     </div>
