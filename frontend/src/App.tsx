@@ -136,10 +136,10 @@ export const App: React.FC = () => {
           left: '16px',
           pointerEvents: 'none',
           userSelect: 'none',
-          fontSize: '0.72rem',
-          fontWeight: 600,
+          fontSize: '0.88rem',
+          fontWeight: 700,
           letterSpacing: '0.04em',
-          color: 'rgba(15, 23, 42, 0.35)',
+          color: 'rgba(15, 23, 42, 0.78)',
           zIndex: 40,
         }}
       >
