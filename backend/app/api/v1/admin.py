@@ -709,6 +709,14 @@ async def pause_round(
     return RoundOut.model_validate(round_)
 
 
+def _time_taken_seconds(attempt: Attempt) -> Optional[int]:
+    if not attempt.started_at or not attempt.submitted_at:
+        return None
+    start = attempt.started_at if attempt.started_at.tzinfo else attempt.started_at.replace(tzinfo=timezone.utc)
+    end = attempt.submitted_at if attempt.submitted_at.tzinfo else attempt.submitted_at.replace(tzinfo=timezone.utc)
+    return max(0, int((end - start).total_seconds()))
+
+
 @router.post("/rounds/{round_id}/publish-results", response_model=MessageResponse)
 @router.post("/rounds/{round_id}/qualify", response_model=MessageResponse)
 async def compute_qualification(
@@ -739,16 +747,25 @@ async def compute_qualification(
     elif round_.status not in (RoundStatus.CLOSED, RoundStatus.RESULTS_PUBLISHED):
         raise HTTPException(status_code=400, detail=f"Cannot publish results for round in '{round_.status.value}' state. Open or close the round first.")
 
-    # Get all submitted/timed-out attempts ordered by score desc
+    # Get all submitted/timed-out attempts
     attempts_result = await db.execute(
         select(Attempt).where(
             and_(
                 Attempt.round_id == round_id,
                 Attempt.status.in_([AttemptStatus.SUBMITTED, AttemptStatus.TIMED_OUT]),
             )
-        ).order_by(desc(Attempt.score), Attempt.submitted_at)
+        )
     )
-    attempts = attempts_result.scalars().all()
+    attempts = list(attempts_result.scalars().all())
+
+    # Sort by highest score first, then fastest time taken to finish the test
+    attempts.sort(
+        key=lambda a: (
+            -(a.score or 0.0),
+            _time_taken_seconds(a) if _time_taken_seconds(a) is not None else 10**9,
+            (a.submitted_at if a.submitted_at and a.submitted_at.tzinfo else (a.submitted_at.replace(tzinfo=timezone.utc) if a.submitted_at else datetime.max.replace(tzinfo=timezone.utc))),
+        )
+    )
 
     # Determine qualification count
     if round_.qualification_count:
@@ -758,10 +775,9 @@ async def compute_qualification(
     else:
         qual_count = len(attempts)
 
-    # Clear existing qualifications
-    existing_quals = await db.execute(select(Qualification).where(Qualification.round_id == round_id))
-    for q in existing_quals.scalars().all():
-        await db.delete(q)
+    # Clear existing qualifications cleanly before inserting
+    await db.execute(delete(Qualification).where(Qualification.round_id == round_id))
+    await db.flush()
 
     for rank, attempt in enumerate(attempts, start=1):
         qual = Qualification(
@@ -780,7 +796,7 @@ async def compute_qualification(
                  details=json.dumps({"total": len(attempts), "qualified": min(qual_count, len(attempts))}))
     await db.commit()
     return MessageResponse(
-        message=f"Qualifications computed. {min(qual_count, len(attempts))} participants qualified out of {len(attempts)}."
+        message=f"Results published! {len(attempts)} participants ranked by score and completion time."
     )
 
 

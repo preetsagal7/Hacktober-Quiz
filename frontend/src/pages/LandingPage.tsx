@@ -123,13 +123,8 @@ export const LandingPage: React.FC = () => {
         {/* ─── Announcements Banner ─── */}
         {announcements.length > 0 && (
           <section style={{ margin: '40px 0' }}>
-            <div
-              ref={announcementsRef as React.RefObject<HTMLDivElement>}
-              className="reveal-stagger"
-            >
+            <div>
               <div
-                className="reveal-fade-up"
-                data-reveal-item
                 style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}
               >
                 <Bell size={20} color="var(--blue)" />
@@ -141,8 +136,7 @@ export const LandingPage: React.FC = () => {
                 {announcements.map((ann) => (
                   <div
                     key={ann.id}
-                    className="card card--sm reveal-fade-up"
-                    data-reveal-item
+                    className="card card--sm"
                     style={{
                       borderLeft: ann.is_pinned ? '4px solid var(--electric)' : '1px solid var(--border-light)',
                       background: ann.is_pinned ? 'rgba(59,130,246,0.03)' : 'var(--bg-card)',
@@ -228,13 +222,9 @@ export const LandingPage: React.FC = () => {
         {/* ─── Schedule (Dynamic from rounds) ─── */}
         {rounds.length > 0 && (
         <section style={{ margin: '60px 0' }} className="schedule-section">
-          <div
-            ref={scheduleTitleRef as React.RefObject<HTMLDivElement>}
-            className="reveal-fade-up"
-          >
+          <div>
             <div
-              ref={scheduleRef as React.RefObject<HTMLDivElement>}
-              className="card card--glass schedule-card-container reveal-fade-up"
+              className="card card--glass schedule-card-container"
               style={{ padding: '36px' }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '24px' }}>

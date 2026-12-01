@@ -396,6 +396,7 @@ class LeaderboardEntry(BaseModel):
     name: Optional[str]
     score: float
     correct_count: int
+    time_taken_seconds: Optional[int] = None
     is_qualified: bool
 
 

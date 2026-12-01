@@ -171,6 +171,7 @@ export interface LeaderboardEntry {
   name?: string;
   score: number;
   correct_count: number;
+  time_taken_seconds?: number | null;
   is_qualified: boolean;
 }
 

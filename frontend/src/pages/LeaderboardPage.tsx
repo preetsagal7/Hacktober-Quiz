@@ -1,9 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Award, Trophy, Medal, AlertCircle, Clock } from 'lucide-react';
+import { Trophy, Medal, Clock } from 'lucide-react';
 import { getPublicRounds, getPublicLeaderboard } from '../services/api';
 import { Round, RoundLeaderboard } from '../types';
-import { useScrollReveal, useStaggerReveal } from '../hooks/useScrollReveal';
 import { CyberCanvas } from '../components/CyberCanvas';
+
+function formatTimeTaken(seconds?: number | null): string {
+  if (seconds === null || seconds === undefined) return '—';
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  if (mins === 0) return `${secs}s`;
+  return `${mins}m ${secs}s`;
+}
 
 export const LeaderboardPage: React.FC = () => {
   const [rounds, setRounds] = useState<Round[]>([]);
@@ -12,16 +19,13 @@ export const LeaderboardPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const headerRef = useScrollReveal({ threshold: 0.1 });
-  const tableRef = useScrollReveal({ threshold: 0.05 });
-  const rowsRef = useStaggerReveal('tr', { staggerMs: 40, threshold: 0.05 });
-
   useEffect(() => {
     getPublicRounds()
       .then((rList) => {
         setRounds(rList);
         if (rList.length > 0) {
-          setSelectedRoundId(rList[0].id);
+          const published = rList.find((r) => r.status === 'results_published');
+          setSelectedRoundId(published ? published.id : rList[0].id);
         }
       })
       .catch((err) => console.error(err))
@@ -48,11 +52,7 @@ export const LeaderboardPage: React.FC = () => {
         <CyberCanvas variant="nodes" nodeCount={22} />
       </div>
 
-      <div
-        ref={headerRef as React.RefObject<HTMLDivElement>}
-        className="reveal-fade-up"
-        style={{ textAlign: 'center', marginBottom: '36px' }}
-      >
+      <div style={{ textAlign: 'center', marginBottom: '36px' }}>
         <div
           style={{
             width: '56px',
@@ -73,12 +73,12 @@ export const LeaderboardPage: React.FC = () => {
           Competition Leaderboard &amp; Results
         </h1>
         <p style={{ fontSize: '0.95rem', color: 'var(--text-secondary)' }}>
-          CyberQuiz • Official Competition Standings
+          CyberQuiz • Official Competition Standings (Ranked by Score &amp; Completion Time)
         </p>
       </div>
 
       {/* ─── Round Selector Tabs ─── */}
-      <div className="leaderboard-round-tabs reveal-fade-up" style={{ animationDelay: '0.15s' }}>
+      <div className="leaderboard-round-tabs">
         {rounds.map((r) => (
           <button
             key={r.id}
@@ -86,6 +86,11 @@ export const LeaderboardPage: React.FC = () => {
             className={`btn btn-cyber ${selectedRoundId === r.id ? 'btn--primary' : 'btn--secondary'}`}
           >
             <span>Round {r.round_number}: {r.name.split('—')[1] || r.name}</span>
+            {r.status === 'results_published' && (
+              <span className="badge badge--emerald" style={{ marginLeft: '6px', fontSize: '0.7rem' }}>
+                Published
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -97,7 +102,7 @@ export const LeaderboardPage: React.FC = () => {
         </div>
       ) : error ? (
         <div
-          className="card cyber-card reveal-fade-up"
+          className="card cyber-card"
           style={{
             padding: '40px',
             textAlign: 'center',
@@ -115,27 +120,22 @@ export const LeaderboardPage: React.FC = () => {
           </p>
         </div>
       ) : leaderboard && leaderboard.entries.length > 0 ? (
-        <div
-          ref={tableRef as React.RefObject<HTMLDivElement>}
-          className="data-table-wrapper reveal-slide-up"
-        >
-          <table
-            ref={rowsRef as React.RefObject<HTMLTableElement>}
-            className="data-table"
-          >
+        <div className="data-table-wrapper">
+          <table className="data-table">
             <thead>
               <tr>
                 <th style={{ width: '80px' }}>Rank</th>
                 <th>Participant USN</th>
                 <th>Name</th>
                 <th>Questions Solved</th>
+                <th>Time Taken</th>
                 <th>Total Score</th>
                 <th>Status</th>
               </tr>
             </thead>
             <tbody>
               {leaderboard.entries.map((entry) => (
-                <tr key={entry.participant_id} className="table-row-reveal">
+                <tr key={entry.participant_id}>
                   <td>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       {entry.rank === 1 ? (
@@ -151,15 +151,14 @@ export const LeaderboardPage: React.FC = () => {
                   <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{entry.usn}</td>
                   <td>{entry.name || 'Student Participant'}</td>
                   <td>{entry.correct_count} correct</td>
+                  <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+                    {formatTimeTaken(entry.time_taken_seconds)}
+                  </td>
                   <td style={{ fontWeight: 700, color: 'var(--blue)', fontSize: '1rem' }}>
                     {entry.score} pts
                   </td>
                   <td>
-                    {entry.is_qualified ? (
-                      <span className="badge badge--emerald">Qualified</span>
-                    ) : (
-                      <span className="badge badge--default">Completed</span>
-                    )}
+                    <span className="badge badge--emerald">Completed</span>
                   </td>
                 </tr>
               ))}
@@ -167,7 +166,7 @@ export const LeaderboardPage: React.FC = () => {
           </table>
         </div>
       ) : (
-        <div className="card cyber-card reveal-fade-up" style={{ padding: '40px', textAlign: 'center' }}>
+        <div className="card cyber-card" style={{ padding: '40px', textAlign: 'center' }}>
           No entries found for this round yet.
         </div>
       )}
