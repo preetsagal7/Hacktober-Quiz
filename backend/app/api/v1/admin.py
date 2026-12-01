@@ -933,6 +933,17 @@ async def list_questions(
     return await list_all_questions(round_id=round_id, admin=admin, db=db, page=page, page_size=page_size)
 
 
+@router.post("/questions", response_model=QuestionAdminOut)
+async def create_question_root(
+    body: QuestionCreate,
+    admin: AdminUser = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    if not body.round_id:
+        raise HTTPException(status_code=400, detail="round_id is required.")
+    return await create_question(round_id=body.round_id, body=body, admin=admin, db=db)
+
+
 @router.post("/rounds/{round_id}/questions", response_model=QuestionAdminOut)
 async def create_question(
     round_id: str,

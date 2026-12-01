@@ -272,6 +272,7 @@ class AnswerOptionAdminOut(AnswerOptionOut):
 
 
 class QuestionCreate(BaseModel):
+    round_id: Optional[str] = None
     question_text: str
     topic: Optional[str] = None
     difficulty: str = "medium"

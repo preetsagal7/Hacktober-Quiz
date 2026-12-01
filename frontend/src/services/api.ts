@@ -356,7 +356,8 @@ export const getAdminQuestions = async (roundId?: string, topic?: string, search
 };
 
 export const createQuestion = async (data: any): Promise<AdminQuestion> => {
-  const res = await api.post<AdminQuestion>('/admin/questions', data);
+  const url = data?.round_id ? `/admin/rounds/${data.round_id}/questions` : '/admin/questions';
+  const res = await api.post<AdminQuestion>(url, data);
   return res.data;
 };
 
