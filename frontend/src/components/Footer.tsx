@@ -19,7 +19,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAdminLogin }) => {
             </div>
           </div>
           <div className="footer__copy">
-            © {new Date().getFullYear()} CyberQuiz. All rights reserved.
+            © {new Date().getFullYear()} CyberQuiz. All rights reserved. • Created by Sagalpreet
           </div>
         </div>
 

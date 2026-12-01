@@ -126,6 +126,25 @@ export const App: React.FC = () => {
         isOpen={isAdminModalOpen}
         onClose={() => setIsAdminModalOpen(false)}
       />
+
+      {/* Subtle Watermark */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'fixed',
+          bottom: '10px',
+          left: '16px',
+          pointerEvents: 'none',
+          userSelect: 'none',
+          fontSize: '0.72rem',
+          fontWeight: 600,
+          letterSpacing: '0.04em',
+          color: 'rgba(15, 23, 42, 0.35)',
+          zIndex: 40,
+        }}
+      >
+        Created by Sagalpreet
+      </div>
     </div>
   );
 };
