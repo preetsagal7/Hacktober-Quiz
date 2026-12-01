@@ -404,15 +404,17 @@ export const AdminDashboardPage: React.FC = () => {
 
   // Start Editing a Question
   const startEditingQuestion = (q: AdminQuestion) => {
+    setShowAddQuestion(false);
     setEditingQuestion(q);
     setEditQText(q.question_text);
     setEditQRoundId(q.round_id || rounds[0]?.id || '');
     setEditQTopic(q.topic || '');
     setEditQPoints(q.point_value || 4);
     if (q.options && q.options.length > 0) {
+      const sortedOpts = [...q.options].sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
       setEditQOptions(
-        q.options.map((o) => ({
-          label: o.option_label,
+        sortedOpts.map((o, idx) => ({
+          label: o.option_label || String.fromCharCode(65 + idx),
           text: o.option_text,
           correct: Boolean(o.is_correct),
         }))
@@ -1594,17 +1596,33 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
             )}
 
-            {/* Edit Question Form */}
+            {/* Edit Question Modal */}
             {editingQuestion && (
-              <div className="card" style={{ padding: '24px', marginBottom: '24px', borderColor: 'var(--emerald)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                  <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--navy)', margin: 0 }}>
-                    Edit Question #{editingQuestion.id.slice(0, 8)}
-                  </h3>
-                  <button type="button" onClick={() => setEditingQuestion(null)} className="btn btn--ghost btn--xs">
-                    <X size={16} />
-                  </button>
-                </div>
+              <div
+                className="modal-backdrop"
+                style={{ zIndex: 1000 }}
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) setEditingQuestion(null);
+                }}
+              >
+                <div
+                  className="modal"
+                  style={{
+                    maxWidth: '720px',
+                    width: '92%',
+                    maxHeight: '90vh',
+                    overflowY: 'auto',
+                    padding: '24px',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                    <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--navy)', margin: 0 }}>
+                      Edit Question #{editingQuestion.id.slice(0, 8)}
+                    </h3>
+                    <button type="button" onClick={() => setEditingQuestion(null)} className="btn btn--ghost btn--xs">
+                      <X size={18} />
+                    </button>
+                  </div>
                 <form onSubmit={handleSaveEditedQuestion}>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '12px' }}>
                     <div className="form-group">
@@ -1723,6 +1741,7 @@ export const AdminDashboardPage: React.FC = () => {
                     </button>
                   </div>
                 </form>
+                </div>
               </div>
             )}
 
