@@ -120,7 +120,7 @@ async def list_participants(
     admin: AdminUser = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=200),
+    page_size: int = Query(500, ge=1, le=5000),
     search: Optional[str] = Query(None),
     eligible_only: bool = Query(False),
 ):
@@ -1342,20 +1342,51 @@ async def list_appeals(
         .order_by(desc(Appeal.created_at))
     )
     rows = result.all()
-    return [
-        {
+
+    # Load attempts & rounds for all relevant participants/appeals so we can show which round was terminated
+    p_ids = list({a.participant_id for a, _ in rows if a.participant_id})
+    attempts_by_id = {}
+    terminated_by_participant = {}
+    rounds_by_id = {}
+
+    if p_ids:
+        att_res = await db.execute(
+            select(Attempt, Round)
+            .join(Round, Attempt.round_id == Round.id)
+            .where(Attempt.participant_id.in_(p_ids))
+            .order_by(desc(Attempt.started_at))
+        )
+        for att, rnd in att_res.all():
+            attempts_by_id[att.id] = (att, rnd)
+            rounds_by_id[rnd.id] = rnd
+            if att.status == AttemptStatus.TERMINATED and att.participant_id not in terminated_by_participant:
+                terminated_by_participant[att.participant_id] = (att, rnd)
+
+    output = []
+    for a, p in rows:
+        att_rnd = attempts_by_id.get(a.attempt_id) if a.attempt_id else None
+        if not att_rnd:
+            att_rnd = terminated_by_participant.get(a.participant_id)
+        att_obj, rnd_obj = att_rnd if att_rnd else (None, None)
+
+        output.append({
             "id": a.id,
             "participant_id": a.participant_id,
             "usn": p.usn if p else "UNKNOWN",
             "name": p.name if p else "Student",
+            "attempt_id": att_obj.id if att_obj else a.attempt_id,
+            "round_id": rnd_obj.id if rnd_obj else None,
+            "round_number": rnd_obj.round_number if rnd_obj else None,
+            "round_name": rnd_obj.name if rnd_obj else None,
+            "termination_reason": att_obj.termination_reason if att_obj else None,
+            "attempt_status": att_obj.status.value if att_obj and hasattr(att_obj.status, "value") else (str(att_obj.status) if att_obj else None),
             "subject": a.subject,
             "description": a.description,
             "status": a.status.value,
             "admin_response": a.admin_response,
             "created_at": a.created_at.isoformat() if a.created_at else None,
-        }
-        for a, p in rows
-    ]
+        })
+    return output
 
 
 @router.put("/appeals/{appeal_id}")
@@ -1383,13 +1414,81 @@ async def resolve_appeal(
     appeal.admin_response = reply_message
     appeal.resolved_by_id = admin.id
     appeal.resolved_at = datetime.now(timezone.utc)
-    await _audit(admin.id, "appeal_resolved", "appeal", appeal_id, db)
+
+    retake_round_name = None
+    if appeal.status == AppealStatus.RESOLVED:
+        # Ensure participant is eligible
+        p_res = await db.execute(select(Participant).where(Participant.id == appeal.participant_id))
+        participant = p_res.scalar_one_or_none()
+        if participant:
+            participant.is_eligible = True
+            participant.ineligibility_reason = None
+
+        # Find the terminated attempt (either linked directly or the participant's latest terminated attempt)
+        target_attempt = None
+        if appeal.attempt_id:
+            a_res = await db.execute(select(Attempt).where(Attempt.id == appeal.attempt_id))
+            target_attempt = a_res.scalar_one_or_none()
+        if not target_attempt:
+            a_res = await db.execute(
+                select(Attempt)
+                .where(and_(Attempt.participant_id == appeal.participant_id, Attempt.status == AttemptStatus.TERMINATED))
+                .order_by(desc(Attempt.started_at))
+            )
+            target_attempt = a_res.scalars().first()
+
+        if target_attempt:
+            r_res = await db.execute(select(Round).where(Round.id == target_attempt.round_id))
+            round_obj = r_res.scalar_one_or_none()
+            duration_mins = round_obj.duration_minutes if round_obj else 30
+            retake_round_name = round_obj.name if round_obj else None
+
+            now = datetime.now(timezone.utc)
+            target_attempt.status = AttemptStatus.IN_PROGRESS
+            target_attempt.is_exception_restart = True
+            target_attempt.exception_reason = f"Appeal accepted by admin ({admin.admin_id})"
+            target_attempt.score = None
+            target_attempt.correct_count = 0
+            target_attempt.incorrect_count = 0
+            target_attempt.unanswered_count = 0
+            target_attempt.submitted_at = None
+            target_attempt.finalized_at = None
+            target_attempt.termination_reason = None
+            target_attempt.started_at = now
+            target_attempt.deadline_at = now + timedelta(minutes=duration_mins)
+
+            # Clear previous answers for this attempt so student can retake cleanly
+            await db.execute(
+                update(Answer)
+                .where(Answer.attempt_id == target_attempt.id)
+                .values(
+                    selected_option_id=None,
+                    selected_option_ids=None,
+                    is_correct=None,
+                    points_awarded=None,
+                    client_saved_at=None,
+                )
+            )
+
+            # Clear qualification entry for this round if any
+            await db.execute(
+                delete(Qualification).where(
+                    and_(
+                        Qualification.participant_id == appeal.participant_id,
+                        Qualification.round_id == target_attempt.round_id,
+                    )
+                )
+            )
+
+    await _audit(admin.id, "appeal_resolved", "appeal", appeal_id, db,
+                 details=json.dumps({"status": appeal.status.value, "retake_round": retake_round_name}))
     await db.commit()
     return {
         "success": True,
         "id": appeal.id,
         "status": appeal.status.value if hasattr(appeal.status, "value") else str(appeal.status),
-        "admin_response": appeal.admin_response
+        "admin_response": appeal.admin_response,
+        "retake_granted_for": retake_round_name,
     }
 
 

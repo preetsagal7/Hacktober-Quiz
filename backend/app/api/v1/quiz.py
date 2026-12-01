@@ -309,6 +309,8 @@ async def _get_attempt_questions(
             for i, o in enumerate(opts_ordered)
         ]
 
+        correct_count = sum(1 for o in opts_ordered if o.is_correct)
+
         output.append(
             QuestionOut(
                 id=q.id,
@@ -319,6 +321,7 @@ async def _get_attempt_questions(
                 code_snippet=q.code_snippet,
                 image_url=q.image_url,
                 options=options_out,
+                allow_multiple=correct_count > 1,
                 display_order=idx,
             )
         )
@@ -353,18 +356,30 @@ async def save_answer(
     if body.question_id not in q_order:
         raise HTTPException(status_code=400, detail="Question not part of this attempt.")
 
-    # Validate option belongs to question (if provided)
-    if body.selected_option_id:
+    # Determine selected option IDs (supports single or multi-select)
+    if body.selected_option_ids is not None:
+        chosen_ids = list(dict.fromkeys(oid for oid in body.selected_option_ids if oid))
+    elif body.selected_option_id:
+        chosen_ids = [body.selected_option_id]
+    else:
+        chosen_ids = []
+
+    # Validate all chosen options belong to question
+    if chosen_ids:
         opt_result = await db.execute(
-            select(AnswerOption).where(
+            select(AnswerOption.id).where(
                 and_(
-                    AnswerOption.id == body.selected_option_id,
+                    AnswerOption.id.in_(chosen_ids),
                     AnswerOption.question_id == body.question_id,
                 )
             )
         )
-        if not opt_result.scalar_one_or_none():
-            raise HTTPException(status_code=400, detail="Option does not belong to this question.")
+        valid_ids = {row[0] for row in opt_result.all()}
+        if len(valid_ids) != len(chosen_ids):
+            raise HTTPException(status_code=400, detail="One or more options do not belong to this question.")
+
+    single_id = chosen_ids[0] if len(chosen_ids) == 1 else None
+    ids_json = json.dumps(chosen_ids) if chosen_ids else None
 
     # Upsert answer
     ans_result = await db.execute(
@@ -375,14 +390,16 @@ async def save_answer(
     answer = ans_result.scalar_one_or_none()
 
     if answer:
-        answer.selected_option_id = body.selected_option_id
+        answer.selected_option_id = single_id
+        answer.selected_option_ids = ids_json
         answer.saved_at = now
         answer.client_saved_at = body.client_timestamp
     else:
         answer = Answer(
             attempt_id=attempt_id,
             question_id=body.question_id,
-            selected_option_id=body.selected_option_id,
+            selected_option_id=single_id,
+            selected_option_ids=ids_json,
             saved_at=now,
             client_saved_at=body.client_timestamp,
         )
@@ -480,9 +497,24 @@ async def get_attempt_answers(
         select(Answer).where(Answer.attempt_id == attempt_id)
     )
     answers = ans_result.scalars().all()
+    single_map = {}
+    multi_map = {}
+    for a in answers:
+        if a.selected_option_ids:
+            try:
+                ids = json.loads(a.selected_option_ids)
+                if ids:
+                    multi_map[a.question_id] = ids
+                    single_map[a.question_id] = ids[0]
+            except Exception:
+                pass
+        elif a.selected_option_id is not None:
+            single_map[a.question_id] = a.selected_option_id
+            multi_map[a.question_id] = [a.selected_option_id]
     return {
         "attempt_id": attempt_id,
-        "answers": {a.question_id: a.selected_option_id for a in answers if a.selected_option_id is not None}
+        "answers": single_map,
+        "multi_answers": multi_map,
     }
 
 
@@ -579,16 +611,17 @@ async def _finalize_attempt(attempt: Attempt, round_: Round, db: AsyncSession):
     )
     answers = ans_result.scalars().all()
 
-    # Fetch correct options in one query
-    opt_ids = [a.selected_option_id for a in answers if a.selected_option_id]
-    correct_opt_set: set = set()
-    if opt_ids:
+    # Fetch all correct options for every question in these answers
+    q_ids = list({a.question_id for a in answers})
+    correct_by_q: dict[str, set[str]] = {}
+    if q_ids:
         opt_result = await db.execute(
-            select(AnswerOption.id).where(
-                and_(AnswerOption.id.in_(opt_ids), AnswerOption.is_correct == True)
+            select(AnswerOption.question_id, AnswerOption.id).where(
+                and_(AnswerOption.question_id.in_(q_ids), AnswerOption.is_correct == True)
             )
         )
-        correct_opt_set = {row[0] for row in opt_result.all()}
+        for q_id, opt_id in opt_result.all():
+            correct_by_q.setdefault(q_id, set()).add(opt_id)
 
     total_score = 0.0
     correct = 0
@@ -596,12 +629,23 @@ async def _finalize_attempt(attempt: Attempt, round_: Round, db: AsyncSession):
     unanswered = 0
 
     for answer in answers:
-        if answer.selected_option_id is None:
+        selected_set: set[str] = set()
+        if answer.selected_option_ids:
+            try:
+                selected_set = set(json.loads(answer.selected_option_ids))
+            except Exception:
+                selected_set = set()
+        elif answer.selected_option_id:
+            selected_set = {answer.selected_option_id}
+
+        correct_set = correct_by_q.get(answer.question_id, set())
+
+        if not selected_set:
             answer.is_correct = None
             answer.points_awarded = round_.points_unanswered
             total_score += round_.points_unanswered
             unanswered += 1
-        elif answer.selected_option_id in correct_opt_set:
+        elif selected_set == correct_set and len(correct_set) > 0:
             answer.is_correct = True
             answer.points_awarded = round_.points_correct
             total_score += round_.points_correct

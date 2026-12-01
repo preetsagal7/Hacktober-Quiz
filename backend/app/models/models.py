@@ -298,6 +298,7 @@ class Answer(Base):
     attempt_id: Mapped[str] = mapped_column(String(36), ForeignKey("attempts.id", ondelete="CASCADE"), nullable=False)
     question_id: Mapped[str] = mapped_column(String(36), ForeignKey("questions.id"), nullable=False)
     selected_option_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("answer_options.id"))
+    selected_option_ids: Mapped[Optional[str]] = mapped_column(Text)  # JSON array of option IDs for multi-correct questions
     is_correct: Mapped[Optional[bool]] = mapped_column(Boolean)
     points_awarded: Mapped[Optional[float]] = mapped_column(Float)
     saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

@@ -85,6 +85,8 @@ export const AdminDashboardPage: React.FC = () => {
   // Participants Tab State
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [partSearch, setPartSearch] = useState('');
+  const [partSortBy, setPartSortBy] = useState<'usn' | 'name' | 'total_score' | 'department' | 'college' | 'eligibility'>('usn');
+  const [partSortDir, setPartSortDir] = useState<'asc' | 'desc'>('asc');
   const [partPage, setPartPage] = useState(1);
   const [partTotal, setPartTotal] = useState(0);
   const [loadingParticipants, setLoadingParticipants] = useState(false);
@@ -195,7 +197,7 @@ export const AdminDashboardPage: React.FC = () => {
     setLoadingParticipants(true);
     setPartError(null);
     try {
-      const res = await getAdminParticipants(page, 25, search);
+      const res = await getAdminParticipants(page, 1000, search);
       setParticipants(res.items || []);
       setPartTotal(res.total || 0);
     } catch (err: any) {
@@ -1316,15 +1318,37 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
             )}
 
-            <div style={{ marginBottom: '16px', display: 'flex', gap: '10px', alignItems: 'center' }}>
+            <div style={{ marginBottom: '16px', display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
               <input
                 type="text"
                 className="form-input"
-                placeholder="Search participants by USN..."
+                placeholder="Search by USN, Name, Email, Department..."
                 value={partSearch}
-                onChange={(e) => setPartSearch(e.target.value.toUpperCase())}
-                style={{ maxWidth: '360px' }}
+                onChange={(e) => setPartSearch(e.target.value)}
+                style={{ maxWidth: '300px' }}
               />
+              <select
+                className="form-input"
+                value={partSortBy}
+                onChange={(e) => setPartSortBy(e.target.value as any)}
+                style={{ width: '190px' }}
+                aria-label="Sort participants by"
+              >
+                <option value="usn">Sort by: USN</option>
+                <option value="name">Sort by: Name</option>
+                <option value="total_score">Sort by: Marks / Score</option>
+                <option value="department">Sort by: Department</option>
+                <option value="college">Sort by: College</option>
+                <option value="eligibility">Sort by: Eligibility</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => setPartSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
+                className="btn btn--secondary btn--sm"
+                title="Toggle sort direction"
+              >
+                {partSortDir === 'asc' ? 'Asc ↑' : 'Desc ↓'}
+              </button>
               <button
                 onClick={() => loadParticipants(1, partSearch)}
                 className="btn btn--secondary btn--sm"
@@ -1349,7 +1373,26 @@ export const AdminDashboardPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {participants.map((p) => (
+                  {[...participants]
+                    .sort((a, b) => {
+                      const dir = partSortDir === 'asc' ? 1 : -1;
+                      switch (partSortBy) {
+                        case 'total_score':
+                          return ((a.total_score ?? 0) - (b.total_score ?? 0)) * dir;
+                        case 'name':
+                          return (a.name || '').localeCompare(b.name || '') * dir;
+                        case 'department':
+                          return (a.department || '').localeCompare(b.department || '') * dir;
+                        case 'college':
+                          return (a.college_name || '').localeCompare(b.college_name || '') * dir;
+                        case 'eligibility':
+                          return (Number(a.is_eligible) - Number(b.is_eligible)) * dir;
+                        case 'usn':
+                        default:
+                          return (a.usn || '').localeCompare(b.usn || '', undefined, { numeric: true }) * dir;
+                      }
+                    })
+                    .map((p) => (
                     <tr key={p.id}>
                       <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{p.usn}</td>
                       <td>
@@ -1896,8 +1939,18 @@ export const AdminDashboardPage: React.FC = () => {
                 <div key={a.id} className="card card--sm">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
                     <div>
-                      <div style={{ fontWeight: 700, color: 'var(--navy)', fontSize: '1.05rem' }}>
-                        {a.subject}
+                      <div style={{ fontWeight: 700, color: 'var(--navy)', fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span>{a.subject}</span>
+                        {a.round_number && (
+                          <span className="badge badge--blue">
+                            Round {a.round_number}{a.round_name ? `: ${a.round_name}` : ''}
+                          </span>
+                        )}
+                        {a.attempt_status === 'terminated' && (
+                          <span className="badge badge--crimson">
+                            Terminated{a.termination_reason ? ` (${a.termination_reason})` : ''}
+                          </span>
+                        )}
                       </div>
                       <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                         From: <strong style={{ color: 'var(--blue)' }}>{a.name || 'Participant'}</strong> (USN: <span style={{ fontFamily: 'var(--font-mono)' }}>{a.usn || 'N/A'}</span>) • {a.created_at ? new Date(a.created_at).toLocaleString() : 'Recent'}
@@ -1926,7 +1979,7 @@ export const AdminDashboardPage: React.FC = () => {
                           onClick={() => handleRespondAppeal(a.id, 'resolved')}
                           className="btn btn--success btn--xs"
                         >
-                          Resolve & Accept
+                          Resolve &amp; Allow Retake
                         </button>
                         <button
                           onClick={() => handleRespondAppeal(a.id, 'rejected')}

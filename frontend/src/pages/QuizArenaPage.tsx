@@ -34,7 +34,7 @@ export const QuizArenaPage: React.FC = () => {
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string[]>>({});
 
   // Examination lifecycle
   const [hasStarted, setHasStarted] = useState(false);
@@ -97,8 +97,14 @@ export const QuizArenaPage: React.FC = () => {
       // If resuming attempt, fetch previously saved answers
       try {
         const savedRes = await getAttemptAnswers(res.attempt_id);
-        if (savedRes.answers) {
-          setSelectedAnswers(savedRes.answers);
+        if (savedRes.multi_answers) {
+          setSelectedAnswers(savedRes.multi_answers);
+        } else if (savedRes.answers) {
+          const mapped: Record<string, string[]> = {};
+          for (const [qId, optId] of Object.entries(savedRes.answers)) {
+            if (optId) mapped[qId] = [optId];
+          }
+          setSelectedAnswers(mapped);
         }
       } catch (err) {
         console.warn('Could not fetch existing answers', err);
@@ -208,15 +214,33 @@ export const QuizArenaPage: React.FC = () => {
     const currentQ = questions[currentIndex];
     if (!currentQ) return;
 
+    const currentSelected = selectedAnswers[currentQ.id] || [];
+    let nextSelected: string[];
+
+    if (currentQ.allow_multiple) {
+      if (currentSelected.includes(optionId)) {
+        nextSelected = currentSelected.filter((id) => id !== optionId);
+      } else {
+        nextSelected = [...currentSelected, optionId];
+      }
+    } else {
+      nextSelected = [optionId];
+    }
+
     // Optimistic UI update
     setSelectedAnswers((prev) => ({
       ...prev,
-      [currentQ.id]: optionId,
+      [currentQ.id]: nextSelected,
     }));
 
     setSaveStatus('saving');
     try {
-      await saveAnswer(attemptId, currentQ.id, optionId);
+      await saveAnswer(
+        attemptId,
+        currentQ.id,
+        nextSelected.length === 1 ? nextSelected[0] : null,
+        nextSelected
+      );
       setSaveStatus('saved');
     } catch (err) {
       setSaveStatus('error');
@@ -260,7 +284,7 @@ export const QuizArenaPage: React.FC = () => {
   };
 
   const currentQuestion = questions[currentIndex];
-  const answeredCount = Object.keys(selectedAnswers).length;
+  const answeredCount = Object.values(selectedAnswers).filter((arr) => arr && arr.length > 0).length;
 
   // ─── Render: Pre-Exam Modal ───
   if (showPreExamModal) {
@@ -550,10 +574,22 @@ export const QuizArenaPage: React.FC = () => {
                 <span className="badge badge--default question-points-badge">+{currentQuestion.point_value} pts</span>
               </div>
               {currentQuestion.topic && (
-                <div className="question-card__topic-row">
+                <div className="question-card__topic-row" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                   <span className="badge badge--blue question-topic-badge">
                     <Tag size={12} className="question-topic-icon" />
                     <span>{currentQuestion.topic}</span>
+                  </span>
+                  {currentQuestion.allow_multiple && (
+                    <span className="badge badge--amber">
+                      Select multiple correct answers
+                    </span>
+                  )}
+                </div>
+              )}
+              {!currentQuestion.topic && currentQuestion.allow_multiple && (
+                <div className="question-card__topic-row">
+                  <span className="badge badge--amber">
+                    Select multiple correct answers
                   </span>
                 </div>
               )}
@@ -570,7 +606,7 @@ export const QuizArenaPage: React.FC = () => {
             {/* Answer Options */}
             <div className="options-grid">
               {currentQuestion.options.map((opt, optIndex) => {
-                const isSelected = selectedAnswers[currentQuestion.id] === opt.id;
+                const isSelected = (selectedAnswers[currentQuestion.id] || []).includes(opt.id);
                 const displayLabel = String.fromCharCode(65 + optIndex);
                 return (
                   <button
@@ -635,7 +671,7 @@ export const QuizArenaPage: React.FC = () => {
 
           <div className="question-nav">
             {questions.map((q, idx) => {
-              const isAnswered = !!selectedAnswers[q.id];
+              const isAnswered = (selectedAnswers[q.id]?.length ?? 0) > 0;
               const isActive = idx === currentIndex;
               return (
                 <button

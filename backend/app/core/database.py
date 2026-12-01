@@ -48,5 +48,9 @@ async def init_db():
                 columns = [c["name"] for c in inspector.get_columns("participants")]
                 if "college_name" not in columns:
                     sync_conn.execute(text("ALTER TABLE participants ADD COLUMN college_name VARCHAR(300)"))
+            if inspector.has_table("answers"):
+                ans_columns = [c["name"] for c in inspector.get_columns("answers")]
+                if "selected_option_ids" not in ans_columns:
+                    sync_conn.execute(text("ALTER TABLE answers ADD COLUMN selected_option_ids TEXT"))
 
         await conn.run_sync(_migrate)

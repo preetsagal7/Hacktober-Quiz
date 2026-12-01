@@ -161,17 +161,21 @@ export const startAttempt = async (roundId: string): Promise<StartAttemptRespons
 export const saveAnswer = async (
   attemptId: string,
   questionId: string,
-  selectedOptionId: string | null
+  selectedOptionId: string | null,
+  selectedOptionIds?: string[]
 ): Promise<SaveAnswerResponse> => {
   const res = await api.post<SaveAnswerResponse>(`/quiz/attempts/${attemptId}/save`, {
     question_id: questionId,
     selected_option_id: selectedOptionId,
+    selected_option_ids: selectedOptionIds,
     client_timestamp: new Date().toISOString(),
   });
   return res.data;
 };
 
-export const getAttemptAnswers = async (attemptId: string): Promise<{ attempt_id: string; answers: Record<string, string> }> => {
+export const getAttemptAnswers = async (
+  attemptId: string
+): Promise<{ attempt_id: string; answers: Record<string, string>; multi_answers?: Record<string, string[]> }> => {
   const res = await api.get(`/quiz/attempts/${attemptId}/answers`);
   return res.data;
 };

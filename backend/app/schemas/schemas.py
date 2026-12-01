@@ -292,6 +292,7 @@ class QuestionOut(BaseModel):
     code_snippet: Optional[str]
     image_url: Optional[str]
     options: List[AnswerOptionOut]
+    allow_multiple: bool = False
     display_order: Optional[int] = None  # randomized order position
 
     model_config = {"from_attributes": True}
@@ -344,6 +345,7 @@ class StartAttemptResponse(BaseModel):
 class SaveAnswerRequest(BaseModel):
     question_id: str
     selected_option_id: Optional[str] = None
+    selected_option_ids: Optional[List[str]] = None
     client_timestamp: Optional[datetime] = None
 
 

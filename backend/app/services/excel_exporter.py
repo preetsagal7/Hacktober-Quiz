@@ -6,11 +6,19 @@ Generates comprehensive multi-sheet Excel reports containing:
 - Individual Round Sheets with rankings, scores, and qualification/winner status
 """
 import io
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Any, Optional
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
+
+
+def _to_utc(dt: Optional[datetime]) -> Optional[datetime]:
+    if not dt:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt
 
 
 def format_dt(dt: Optional[datetime]) -> str:
@@ -26,7 +34,9 @@ def format_duration(start: Optional[datetime], end: Optional[datetime]) -> str:
     if not start or not end:
         return "-"
     try:
-        seconds = int((end - start).total_seconds())
+        s_utc = _to_utc(start)
+        e_utc = _to_utc(end)
+        seconds = int((e_utc - s_utc).total_seconds())
         if seconds < 0:
             return "-"
         mins = seconds // 60
@@ -108,8 +118,8 @@ def generate_participants_and_winners_excel(
     green_fill = PatternFill(start_color="DCFCE7", end_color="DCFCE7", fill_type="solid")
     red_fill = PatternFill(start_color="FEE2E2", end_color="FEE2E2", fill_type="solid")
 
-    event_name = getattr(event, "name", "CyberQuiz 2026")
-    college_name = getattr(event, "college_name", "CyberQuiz Event") or "CyberQuiz Event"
+    event_name = getattr(event, "name", None) or "CyberQuiz"
+    college_name = getattr(event, "college_name", None) or "CyberQuiz Event"
 
     # Compute overall participant statistics
     participant_stats = []
@@ -489,12 +499,15 @@ def generate_participants_and_winners_excel(
                         "status": "QUALIFIED" if q.is_qualified else "RECORDED",
                     })
 
-        # Sort round entries: official rank if qualification exists, otherwise score desc, submitted_at asc
+        # Sort round entries: official rank if qualification exists, otherwise score desc, time taken asc
         def sort_key(e):
             q = e["qualification"]
             if q and q.rank is not None:
-                return (0, q.rank)
-            return (1, -e["score"], e["submitted_at"] or datetime.max)
+                return (0, q.rank, 0.0, 0)
+            s_utc = _to_utc(e["started_at"])
+            e_utc = _to_utc(e["submitted_at"])
+            duration_s = int((e_utc - s_utc).total_seconds()) if (s_utc and e_utc) else 10**9
+            return (1, 0, -float(e["score"] or 0.0), duration_s)
 
         sorted_round = sorted(round_entries, key=sort_key)
 

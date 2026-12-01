@@ -67,6 +67,7 @@ export interface Question {
   code_snippet?: string;
   image_url?: string;
   options: AnswerOption[];
+  allow_multiple?: boolean;
   display_order?: number;
 }
 
@@ -188,6 +189,12 @@ export interface Appeal {
   participant_id?: string;
   usn?: string;
   name?: string;
+  attempt_id?: string;
+  round_id?: string;
+  round_number?: number;
+  round_name?: string;
+  termination_reason?: string;
+  attempt_status?: string;
   subject: string;
   description: string;
   status: string;
