@@ -956,9 +956,11 @@ async def create_question(
     if not round_:
         raise HTTPException(status_code=404, detail="Round not found.")
 
+    if len(body.options) < 2:
+        raise HTTPException(status_code=400, detail="Each question must have at least 2 options.")
     correct_count = sum(1 for o in body.options if o.is_correct)
-    if correct_count != 1:
-        raise HTTPException(status_code=400, detail="Each question must have exactly 1 correct option.")
+    if correct_count < 1:
+        raise HTTPException(status_code=400, detail="Each question must have at least 1 correct option.")
 
     q = Question(
         round_id=round_id,
@@ -1045,9 +1047,11 @@ async def update_question(
     q.updated_at = datetime.now(timezone.utc)
 
     if body.options is not None:
+        if len(body.options) < 2:
+            raise HTTPException(status_code=400, detail="Each question must have at least 2 options.")
         correct_count = sum(1 for o in body.options if o.is_correct)
-        if correct_count != 1:
-            raise HTTPException(status_code=400, detail="Each question must have exactly 1 correct option.")
+        if correct_count < 1:
+            raise HTTPException(status_code=400, detail="Each question must have at least 1 correct option.")
 
         old_opts = await db.execute(select(AnswerOption).where(AnswerOption.question_id == q.id))
         for old_opt in old_opts.scalars().all():

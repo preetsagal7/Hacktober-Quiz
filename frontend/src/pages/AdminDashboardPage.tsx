@@ -431,6 +431,14 @@ export const AdminDashboardPage: React.FC = () => {
   const handleSaveEditedQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingQuestion) return;
+    if (editQOptions.length < 2) {
+      alert('A question must have at least 2 options.');
+      return;
+    }
+    if (!editQOptions.some((o) => o.correct)) {
+      alert('Please mark at least 1 correct answer.');
+      return;
+    }
     try {
       const updated = await updateQuestion(editingQuestion.id, {
         round_id: editQRoundId,
@@ -460,6 +468,14 @@ export const AdminDashboardPage: React.FC = () => {
       alert('Please select a target round first.');
       return;
     }
+    if (newQOptions.length < 2) {
+      alert('A question must have at least 2 options.');
+      return;
+    }
+    if (!newQOptions.some((o) => o.correct)) {
+      alert('Please mark at least 1 correct answer.');
+      return;
+    }
     try {
       await createQuestion({
         round_id: targetRound,
@@ -475,6 +491,12 @@ export const AdminDashboardPage: React.FC = () => {
       });
       setShowAddQuestion(false);
       setNewQText('');
+      setNewQOptions([
+        { label: 'A', text: '', correct: true },
+        { label: 'B', text: '', correct: false },
+        { label: 'C', text: '', correct: false },
+        { label: 'D', text: '', correct: false },
+      ]);
       getAdminQuestions(selectedRoundFilter || undefined).then((res) => setQuestions(res));
       alert('Question added successfully!');
     } catch (err: any) {
@@ -1499,10 +1521,23 @@ export const AdminDashboardPage: React.FC = () => {
                   </div>
 
                   <div style={{ marginTop: '12px' }}>
-                    <label className="form-label">Options (Mark correct answer)</label>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                      <label className="form-label" style={{ marginBottom: 0 }}>Options (Check one or more correct answers)</label>
+                      <button
+                        type="button"
+                        className="btn btn--secondary btn--xs"
+                        onClick={() => {
+                          const nextLabel = String.fromCharCode(65 + newQOptions.length);
+                          setNewQOptions([...newQOptions, { label: nextLabel, text: '', correct: false }]);
+                        }}
+                      >
+                        <Plus size={14} />
+                        <span>Add Option</span>
+                      </button>
+                    </div>
                     {newQOptions.map((opt, i) => (
-                      <div key={opt.label} style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '8px' }}>
-                        <span style={{ fontWeight: 700, width: '20px' }}>{opt.label}</span>
+                      <div key={i} style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '8px' }}>
+                        <span style={{ fontWeight: 700, width: '24px' }}>{opt.label}</span>
                         <input
                           type="text"
                           className="form-input"
@@ -1510,20 +1545,39 @@ export const AdminDashboardPage: React.FC = () => {
                           value={opt.text}
                           onChange={(e) => {
                             const updated = [...newQOptions];
-                            updated[i].text = e.target.value;
+                            updated[i] = { ...updated[i], text: e.target.value };
                             setNewQOptions(updated);
                           }}
                           required
                         />
-                        <input
-                          type="radio"
-                          name="correct-opt"
-                          checked={opt.correct}
-                          onChange={() => {
-                            setNewQOptions(newQOptions.map((o, idx) => ({ ...o, correct: idx === i })));
-                          }}
-                        />
-                        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Correct</span>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                          <input
+                            type="checkbox"
+                            checked={opt.correct}
+                            onChange={(e) => {
+                              const updated = [...newQOptions];
+                              updated[i] = { ...updated[i], correct: e.target.checked };
+                              setNewQOptions(updated);
+                            }}
+                          />
+                          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Correct</span>
+                        </label>
+                        {newQOptions.length > 2 && (
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--xs"
+                            style={{ color: 'var(--crimson)' }}
+                            title="Remove option"
+                            onClick={() => {
+                              const filtered = newQOptions
+                                .filter((_, idx) => idx !== i)
+                                .map((o, idx) => ({ ...o, label: String.fromCharCode(65 + idx) }));
+                              setNewQOptions(filtered);
+                            }}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -1599,30 +1653,63 @@ export const AdminDashboardPage: React.FC = () => {
                   </div>
 
                   <div style={{ marginTop: '12px' }}>
-                    <label className="form-label">Options (Mark correct answer)</label>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                      <label className="form-label" style={{ marginBottom: 0 }}>Options (Check one or more correct answers)</label>
+                      <button
+                        type="button"
+                        className="btn btn--secondary btn--xs"
+                        onClick={() => {
+                          const nextLabel = String.fromCharCode(65 + editQOptions.length);
+                          setEditQOptions([...editQOptions, { label: nextLabel, text: '', correct: false }]);
+                        }}
+                      >
+                        <Plus size={14} />
+                        <span>Add Option</span>
+                      </button>
+                    </div>
                     {editQOptions.map((opt, i) => (
-                      <div key={opt.label} style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '8px' }}>
-                        <span style={{ fontWeight: 700, width: '20px' }}>{opt.label}</span>
+                      <div key={i} style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '8px' }}>
+                        <span style={{ fontWeight: 700, width: '24px' }}>{opt.label}</span>
                         <input
                           type="text"
                           className="form-input"
+                          placeholder={`Option ${opt.label} text`}
                           value={opt.text}
                           onChange={(e) => {
                             const updated = [...editQOptions];
-                            updated[i].text = e.target.value;
+                            updated[i] = { ...updated[i], text: e.target.value };
                             setEditQOptions(updated);
                           }}
                           required
                         />
-                        <input
-                          type="radio"
-                          name="edit-correct-opt"
-                          checked={opt.correct}
-                          onChange={() => {
-                            setEditQOptions(editQOptions.map((o, idx) => ({ ...o, correct: idx === i })));
-                          }}
-                        />
-                        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Correct</span>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                          <input
+                            type="checkbox"
+                            checked={opt.correct}
+                            onChange={(e) => {
+                              const updated = [...editQOptions];
+                              updated[i] = { ...updated[i], correct: e.target.checked };
+                              setEditQOptions(updated);
+                            }}
+                          />
+                          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Correct</span>
+                        </label>
+                        {editQOptions.length > 2 && (
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--xs"
+                            style={{ color: 'var(--crimson)' }}
+                            title="Remove option"
+                            onClick={() => {
+                              const filtered = editQOptions
+                                .filter((_, idx) => idx !== i)
+                                .map((o, idx) => ({ ...o, label: String.fromCharCode(65 + idx) }));
+                              setEditQOptions(filtered);
+                            }}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>

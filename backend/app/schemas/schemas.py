@@ -280,7 +280,7 @@ class QuestionCreate(BaseModel):
     explanation: Optional[str] = None
     image_url: Optional[str] = None
     code_snippet: Optional[str] = None
-    options: List[AnswerOptionIn] = Field(..., min_length=2, max_length=6)
+    options: List[AnswerOptionIn] = Field(..., min_length=2)
 
 
 class QuestionOut(BaseModel):
